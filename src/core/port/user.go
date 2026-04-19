@@ -22,7 +22,7 @@ type UserUseCase interface {
 	Activate(email, username string) (domain.User, error)
 
 	GenerateJWTToken(email, username string) (string, error)
-	VerifyJWTToken(token string) (domain.AuthClaims, error)
+	VerifyJWTToken(token string) (string, error)
 	HashPassword(password string) (string, error)
 	ComparePassword(currentPassword string, incomingPassword string) error
 	Register(email, username, firstName, lastName, password string) (domain.User, error)

@@ -17,9 +17,3 @@ type User struct {
 	UpdatedAt time.Time
 	DeletedAt sql.NullTime
 }
-
-type UserFilter struct {
-	Email    string
-	Username string
-	IsActive *bool
-}

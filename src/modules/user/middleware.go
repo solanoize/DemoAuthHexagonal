@@ -28,15 +28,15 @@ func (a *UserMiddleware) IsAuthenticated() fiber.Handler {
 			return ctx.JSON(fiber.Map{"detail": "Unauthorized"})
 		}
 
-		authClaims, err := a.UserUseCase.VerifyJWTToken(token)
+		email, err := a.UserUseCase.VerifyJWTToken(token)
 		if err != nil {
 			a.Log.Println(err.Error())
 			ctx.Status(fiber.StatusUnauthorized)
 			return ctx.JSON(fiber.Map{"detail": "Invalid token credentials."})
 		}
 
-		ctx.Locals("email", authClaims.Email)
-		ctx.Locals("username", authClaims.Username)
+		// TODO: get user object from db using email and cache to redis.
+		ctx.Locals("email", email)
 
 		return ctx.Next()
 	}

@@ -115,7 +115,7 @@ func (a *userUseCase) GenerateJWTToken(email, username string) (string, error) {
 	return signedToken, nil
 }
 
-func (a *userUseCase) VerifyJWTToken(token string) (domain.AuthClaims, error) {
+func (a *userUseCase) VerifyJWTToken(token string) (string, error) {
 	parsedToken, err := jwt.Parse(token, func(t *jwt.Token) (any, error) {
 		if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
 			return nil, errors.New("Invalid signing method")
@@ -126,20 +126,15 @@ func (a *userUseCase) VerifyJWTToken(token string) (domain.AuthClaims, error) {
 
 	if err != nil {
 		a.Log.Println(err.Error())
-		return domain.AuthClaims{}, err
+		return "", err
 	}
 
 	claims, ok := parsedToken.Claims.(jwt.MapClaims)
 	if !ok || !parsedToken.Valid {
-		return domain.AuthClaims{}, errors.New("Invalid token")
+		return "", errors.New("Invalid token")
 	}
 
-	return domain.AuthClaims{
-		Email:    claims["email"].(string),
-		Username: claims["username"].(string),
-		Exp:      int64(claims["exp"].(float64)),
-		Iat:      int64(claims["iat"].(float64)),
-	}, nil
+	return claims["email"].(string), nil
 }
 
 func NewUserUseCase(log *log.Logger, config settings.App, userRepository port.UserRepository) port.UserUseCase {
