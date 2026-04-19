@@ -35,26 +35,23 @@ func (a *userUseCase) UpdateProfile(firstName string, lastName string) (domain.U
 }
 
 func (a *userUseCase) SignIn(email string, password string) (string, error) {
-	user := domain.User{Email: email, Password: password}
-
-	if !a.UserRepository.IsExist(user) {
+	if !a.UserRepository.IsExist(email) {
 		return "", errors.New("User not registered.")
 	}
 
 	user, err := a.UserRepository.FindByEmail(email)
 	if err != nil {
+		a.Log.Println(err.Error())
 		return "", errors.New("Invalid your email.")
 	}
 
-	err = a.ComparePassword(user, password)
+	err = a.ComparePassword(user.Password, password)
 	if err != nil {
+		a.Log.Println(err.Error())
 		return "", errors.New("Invalid your password.")
 	}
 
-	token, err := a.GenerateJWTToken(domain.AuthClaims{
-		Email:    user.Email,
-		Username: user.Username,
-	})
+	token, err := a.GenerateJWTToken(user.Email, user.Password)
 	if err != nil {
 		a.Log.Println(err.Error())
 		return "", errors.New("Generate token failed.")
@@ -63,39 +60,46 @@ func (a *userUseCase) SignIn(email string, password string) (string, error) {
 	return token, nil
 }
 
-func (a *userUseCase) Register(user domain.User) (domain.User, error) {
-	if a.UserRepository.IsExist(user) {
+func (a *userUseCase) Register(email, username, firstName, lastName, password string) (domain.User, error) {
+	isExist := a.UserRepository.IsUsernameAndEmailExist(email, username)
+	if isExist {
 		return domain.User{}, errors.New("User already registered.")
 	}
 
-	if a.HashPassword(&user) != nil {
-		return domain.User{}, errors.New("Password can't be hashing.")
-	}
-
-	user, err := a.UserRepository.Create(user)
+	password, err := a.HashPassword(password)
 	if err != nil {
 		a.Log.Println(err.Error())
-		return user, errors.New("Register failed, please try again later.")
+		return domain.User{}, errors.New("Generate password gagal.")
+	}
+
+	user, err := a.UserRepository.Create(email, username, firstName, lastName, password, true)
+	if err != nil {
+		a.Log.Println(err.Error())
+		return user, errors.New("Registrasi gagal.")
 	}
 
 	return user, nil
 
 }
 
-func (a *userUseCase) ComparePassword(user domain.User, incomingPassword string) error {
-	return bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(incomingPassword))
+func (a *userUseCase) ComparePassword(currentPassword string, incomingPassword string) error {
+	return bcrypt.CompareHashAndPassword([]byte(currentPassword), []byte(incomingPassword))
 }
 
-func (a *userUseCase) HashPassword(user *domain.User) error {
-	hash, err := bcrypt.GenerateFromPassword([]byte(user.Password), bcrypt.DefaultCost)
-	user.Password = string(hash)
-	return err
+func (a *userUseCase) HashPassword(password string) (string, error) {
+	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	if err != nil {
+		a.Log.Println(err.Error())
+		return "", errors.New("Generate password gagal.")
+	}
+
+	return string(hash), nil
 }
 
-func (a *userUseCase) GenerateJWTToken(authClaims domain.AuthClaims) (string, error) {
+func (a *userUseCase) GenerateJWTToken(email, username string) (string, error) {
 	claims := jwt.MapClaims{
-		"email":    authClaims.Email,
-		"username": authClaims.Username,
+		"email":    email,
+		"username": username,
 		"exp":      time.Now().Add(time.Hour * 1024).Unix(),
 		"iat":      time.Now().Unix(),
 	}

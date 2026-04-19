@@ -1,7 +1,6 @@
 package user
 
 import (
-	"demoauthhexagonal/src/core/domain"
 	"demoauthhexagonal/src/core/port"
 
 	"github.com/gofiber/fiber/v3"
@@ -40,16 +39,7 @@ func (a *userHandler) Register(ctx fiber.Ctx) error {
 		return ctx.JSON(map[string]string{"detail": err.Error()})
 	}
 
-	user := domain.User{
-		Username:  reqDTO.Username,
-		Email:     reqDTO.Email,
-		Password:  reqDTO.Password,
-		FirstName: reqDTO.FirstName,
-		LastName:  reqDTO.LastName,
-		IsActive:  true,
-	}
-
-	user, err = a.UserUseCase.Register(user)
+	user, err := a.UserUseCase.Register(reqDTO.Email, reqDTO.Username, reqDTO.FirstName, reqDTO.LastName, reqDTO.Password)
 
 	if err != nil {
 		ctx.Status(fiber.StatusBadRequest)

@@ -1,6 +1,7 @@
 package user
 
 import (
+	"database/sql"
 	"demoauthhexagonal/src/core/domain"
 	"demoauthhexagonal/src/core/port"
 
@@ -11,10 +12,10 @@ type userRepository struct {
 	DB *gorm.DB
 }
 
-func (u *userRepository) IsExist(user domain.User) bool {
+func (u *userRepository) IsExist(email string) bool {
 	var count int64 = 0
 
-	err := u.DB.Model(&UserEntity{}).Where("email = ? OR username = ?", user.Email, user.Username).Count(&count).Error
+	err := u.DB.Model(&UserEntity{}).Where("email = ?", email).Count(&count).Error
 
 	if err != nil {
 		return false
@@ -23,12 +24,45 @@ func (u *userRepository) IsExist(user domain.User) bool {
 	return count > 0
 }
 
-func (u *userRepository) Create(user domain.User) (domain.User, error) {
-	userEnitity := ToUserEntity(user)
-	err := u.DB.Create(&userEnitity).Error
-	user = ToDomainUser(userEnitity)
+func (u *userRepository) IsUsernameAndEmailExist(email, username string) bool {
+	var count int64 = 0
 
-	return user, err
+	err := u.DB.Model(&UserEntity{}).Where("email = ? OR username = ?", email, username).Count(&count).Error
+
+	if err != nil {
+		return false
+	}
+
+	return count > 0
+}
+
+func (u *userRepository) Create(email, username, password, firstName, lastName string, isActive bool) (domain.User, error) {
+	userEntity := UserEntity{
+		Email:     email,
+		Username:  username,
+		Password:  password,
+		FirstName: firstName,
+		LastName:  lastName,
+		IsActive:  isActive,
+	}
+
+	err := u.DB.Create(&userEntity).Error
+	if err != nil {
+		return domain.User{}, err
+	}
+
+	return domain.User{
+		ID:        userEntity.ID,
+		Username:  userEntity.Username,
+		Email:     userEntity.Email,
+		Password:  userEntity.Password,
+		FirstName: userEntity.FirstName,
+		LastName:  userEntity.LastName,
+		IsActive:  userEntity.IsActive,
+		CreatedAt: userEntity.CreatedAt,
+		UpdatedAt: userEntity.UpdatedAt,
+		DeletedAt: sql.NullTime(userEntity.DeletedAt),
+	}, nil
 }
 
 func (u *userRepository) Delete(id uint) error {
@@ -85,10 +119,31 @@ func (u *userRepository) FindByUsername(username string) (domain.User, error) {
 	return ToDomainUser(userEntity), err
 }
 
-func (u *userRepository) Update(user domain.User) (domain.User, error) {
-	userEntity := ToUserEntity(user)
+func (u *userRepository) Update(email, firstName, lastName string) (domain.User, error) {
+
+	userEntity := UserEntity{
+		Email:     email,
+		FirstName: firstName,
+		LastName:  lastName,
+	}
+
 	err := u.DB.Save(&userEntity).Error
-	return ToDomainUser(userEntity), err
+	if err != nil {
+		return domain.User{}, err
+	}
+
+	return domain.User{
+		ID:        userEntity.ID,
+		Username:  userEntity.Username,
+		Email:     userEntity.Email,
+		Password:  userEntity.Password,
+		FirstName: userEntity.FirstName,
+		LastName:  userEntity.LastName,
+		IsActive:  userEntity.IsActive,
+		CreatedAt: userEntity.CreatedAt,
+		UpdatedAt: userEntity.UpdatedAt,
+		DeletedAt: sql.NullTime(userEntity.DeletedAt),
+	}, nil
 }
 
 func NewUserRepository(db *gorm.DB) port.UserRepository {
